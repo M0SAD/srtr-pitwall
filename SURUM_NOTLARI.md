@@ -3,6 +3,10 @@
 Sürüm biçimi **GGAAYY-NN**: yükseltmenin yapıldığı gün/ay/yıl ve her değişiklikte bir artan sıra numarası.
 En yeni sürüm en üstte.
 
+## 061226-457
+
+- Canlı Sohbet: Kick mesajları gelmiyordu. Kick sohbet bağlantısında kullandığı Pusher anahtarını değiştirdi (eski anahtarla bağlanınca sunucu "4001 App key … not in this cluster" diyor ve hiç mesaj gelmiyordu). Artık güncel anahtar her bağlantıdan önce Kick'in kendi web sitesinin sorduğu yerden alınır; alınamazsa bilinen son anahtar kullanılır. Kick ileride anahtarı yine değiştirirse program bunu fark edip kendiliğinden yeni anahtarla yeniden bağlanır.
+
 ## 221126-456
 
 - Le Mans Ultimate: süreli yarışlarda kalan süre görünmüyordu ve sesli mühendis "yarışın yarısındayız"ı yarışın son dakikasında söylüyordu. LMU süreli yarışlarda da bir tur sınırı veriyor (beklenen tur sayısının epey üstünde, yalnızca üst sınır); program bu yüzden yarışı "tur yarışı" sayıyor, kalan süre yerine kalan tur gösteriyor ve yarı yolu o tur sınırının yarısında (yani sona doğru) söylüyordu. Artık hem süre hem tur sınırı varsa önce biten geçerli: liderin tur süresiyle kalan turlar kalan süreden kısa sürecekse tur yarışı, değilse süreli yarış. Süreli yarışta kalan süre geri sayar; mühendis 20 / 15 / 10 / 5 / 2 / 1 dakika kala ve gerçek yarı yolda söyler.

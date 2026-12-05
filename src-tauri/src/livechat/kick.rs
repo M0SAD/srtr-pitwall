@@ -19,8 +19,73 @@ use std::time::Duration;
 use tauri::AppHandle;
 use tokio_tungstenite::tungstenite::Message;
 
-/// Kick'in kendi web sitesinde kullandığı herkese açık Pusher uygulama anahtarı (us2 kümesi)
-pub const PUSHER_URL: &str = "wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=8.4.0&flash=false";
+/// Kick'in sohbet Pusher uygulaması. Kick anahtarı zaman zaman değiştiriyor (2026-10'da 32cbd69e… iptal edildi; eski
+/// anahtarla bağlanınca Pusher "4001 App key … not in this cluster" der ve sohbet hiç gelmez). Güncel anahtar her
+/// bağlantıdan önce Kick'in kendi web istemcisinin sorduğu yerden alınır (`web.kick.com/api/v1/realtime/connection`,
+/// yalnızca Pusher kabul edilerek); alınamazsa bilinen son anahtar kullanılır.
+const PUSHER_FALLBACK: (&str, &str) = ("34bf7a0ff419a2a775b9", "us2");
+/// Bulunan anahtar (1 saat saklanır; 4001 hatasında hemen yeniden sorulur)
+static PUSHER_CRED: parking_lot::Mutex<Option<(String, String, std::time::Instant)>> = parking_lot::Mutex::new(None);
+
+pub fn pusher_url(key: &str, cluster: &str) -> String {
+    format!("wss://ws-{cluster}.pusher.com/app/{key}?protocol=7&client=js&version=8.4.0&flash=false")
+}
+
+/// `realtime/connection` yanıtından Pusher anahtarı ve kümesi: `data.connections[].credentials {app_key, cluster}`
+/// (biçim değişirse diye ağaçta "app_key" taşıyan ilk nesne aranır)
+pub fn parse_pusher_cred(body: &str) -> Option<(String, String)> {
+    fn find(v: &Value) -> Option<(String, String)> {
+        match v {
+            Value::Object(m) => {
+                if let Some(k) = m.get("app_key").and_then(|x| x.as_str()) {
+                    let c = m.get("cluster").and_then(|x| x.as_str()).unwrap_or("us2");
+                    return Some((k.to_string(), c.to_string()));
+                }
+                m.values().find_map(find)
+            }
+            Value::Array(a) => a.iter().find_map(find),
+            _ => None,
+        }
+    }
+    let v: Value = serde_json::from_str(body).ok()?;
+    let (k, c) = find(&v)?;
+    // Anahtar ve küme bağlantı adresine girer: yalnızca harf / rakam
+    let ok = |x: &str| !x.is_empty() && x.len() <= 64 && x.chars().all(|c| c.is_ascii_alphanumeric());
+    (ok(&k) && ok(&c)).then_some((k, c))
+}
+
+async fn pusher_cred() -> (String, String) {
+    if let Some((k, c, at)) = PUSHER_CRED.lock().clone() {
+        if at.elapsed() < Duration::from_secs(3600) {
+            return (k, c);
+        }
+    }
+    let got = async {
+        let client = net::http().ok()?;
+        let r = client
+            .post("https://web.kick.com/api/v1/realtime/connection")
+            .header("Accept", "application/json, text/plain, */*")
+            .header("Content-Type", "application/json")
+            .header("Origin", "https://kick.com")
+            .header("Referer", "https://kick.com/")
+            .header("User-Agent", net::BROWSER_UA)
+            .body(r#"{"type":"web","accepted_providers":[{"provider":"pusher"}]}"#)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await
+            .ok()?;
+        let text = r.text().await.ok()?;
+        parse_pusher_cred(&text)
+    }
+    .await;
+    match got {
+        Some((k, c)) => {
+            *PUSHER_CRED.lock() = Some((k.clone(), c.clone(), std::time::Instant::now()));
+            (k, c)
+        }
+        None => (PUSHER_FALLBACK.0.to_string(), PUSHER_FALLBACK.1.to_string()),
+    }
+}
 const SENTINEL_HOST: &str = "pitwall-fetch.invalid";
 
 /// Cloudflare reqwest'i engelledi mi (o zaman gizli pencere kullanılır)
@@ -458,8 +523,9 @@ pub async fn run_chat(ctx: Ctx) {
 }
 
 async fn session(ctx: &Ctx, chatroom: u64, backoff: &mut Backoff) -> Result<(), String> {
+    let (key, cluster) = pusher_cred().await;
     let mut ws = net::ws_connect(
-        PUSHER_URL,
+        &pusher_url(&key, &cluster),
         &[
             ("Origin", "https://kick.com"),
             ("User-Agent", net::BROWSER_UA),
@@ -482,7 +548,14 @@ async fn session(ctx: &Ctx, chatroom: u64, backoff: &mut Backoff) -> Result<(), 
                         }
                         Some(KickEvent::Subscribed) => { backoff.reset(); ctx.hub.set_chat(&ctx.key, true, None); }
                         Some(KickEvent::Ping) => { ws.send(Message::text(r#"{"event":"pusher:pong","data":{}}"#)).await.map_err(|e| e.to_string())?; }
-                        Some(KickEvent::Error(e)) => { if !e.is_empty() { eprintln!("Kick pusher: {e}"); } }
+                        Some(KickEvent::Error(e)) => {
+                            if !e.is_empty() { eprintln!("Kick pusher: {e}"); }
+                            // Anahtar iptal edilmiş: saklananı unut, yeniden bağlanırken Kick'e güncelini sor
+                            if e.contains("App key") || e.contains("4001") {
+                                *PUSHER_CRED.lock() = None;
+                                return Err("Kick sohbet anahtarı değişmiş, yenileniyor".into());
+                            }
+                        }
                         Some(KickEvent::Msg(mut m)) => {
                             // Aynı mesaj iki kez gelebilir
                             if seen.contains(&m.native_id) { continue; }
@@ -555,6 +628,16 @@ mod tests {
             content_parts("[emote:abc:x] y"),
             vec![Part::text("[emote:abc:x] y")]
         );
+    }
+
+    #[test]
+    fn pusher_cred_from_realtime_connection() {
+        let body = r#"{"data":{"connections":[{"provider":"pusher","credentials":{"app_key":"34bf7a0ff419a2a775b9","cluster":"us2"}}]}}"#;
+        assert_eq!(parse_pusher_cred(body), Some(("34bf7a0ff419a2a775b9".into(), "us2".into())));
+        assert_eq!(pusher_url("abc", "eu"), "wss://ws-eu.pusher.com/app/abc?protocol=7&client=js&version=8.4.0&flash=false");
+        // Adres içine girmesin diye harf / rakam dışı reddedilir
+        assert_eq!(parse_pusher_cred(r#"{"credentials":{"app_key":"x/../y","cluster":"us2"}}"#), None);
+        assert_eq!(parse_pusher_cred("<html>"), None);
     }
 
     #[test]
