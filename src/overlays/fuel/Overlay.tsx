@@ -62,7 +62,11 @@ export default function Fuel(props: OverlayProps) {
     <Show when={props.options.showPitWindow}>
       <div class="fuel-pit" classList={{ none: p.d.pitOpen <= 0 }}>
         <span>PİT PENCERESİ</span>
-        <Show when={p.d.pitOpen > 0} fallback={<b class="ov-pos">{p.d.samples > 0 ? "Pit gerekmez" : "Ölçülüyor…"}</b>}>
+        {/* Tüketim ölçülmeden (temiz tur yokken) pencere hesaplanamaz: "Tur 1–1 0:00 – 0:00" gibi anlamsız değer yazmasın */}
+        <Show
+          when={p.d.pitOpen > 0 && p.d.samples > 0 && p.d.level > 0}
+          fallback={<b class="ov-pos">{p.d.samples > 0 && p.d.level > 0 ? "Pit gerekmez" : "Ölçülüyor…"}</b>}
+        >
           <b>
             Tur {p.d.pitOpen}–{p.d.pitClose}
           </b>
@@ -276,7 +280,7 @@ export default function Fuel(props: OverlayProps) {
                 />
               </div>
               <div class="fuel-tank-row">
-                <span class="ov-dim">B</span>
+                <span class="ov-dim">Depo</span>
                 <b>
                   {fuel(d().level, props.units)} {u()} ({Math.round(d().pct * 100)}%)
                 </b>

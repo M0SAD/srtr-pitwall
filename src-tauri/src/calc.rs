@@ -2083,8 +2083,8 @@ mod tests {
         }
         let s = d.session().clone();
         let rel = relative(&f, &s, &t, 3);
-        // Önde/arkada yarım tur içinde araç yoksa satır azalabilir
-        assert!(rel.rows.len() >= 4 && rel.rows.len() <= 7);
+        // Önde/arkada yarım tur içinde araç yoksa satır azalabilir; kendi sınıfından en yakın 3'er araç da eklenir
+        assert!(rel.rows.len() >= 4 && rel.rows.len() <= 13);
         assert!(rel.rows.iter().any(|r| r.is_me));
         assert!(rel.sof > 1000);
         for w in rel.rows.windows(2) {

@@ -3,6 +3,11 @@
 Sürüm biçimi **GGAAYY-NN**: yükseltmenin yapıldığı gün/ay/yıl ve her değişiklikte bir artan sıra numarası.
 En yeni sürüm en üstte.
 
+## 121226-458
+
+- Sıralama Tablosu / Yakındakiler: çok sınıflı yarışlarda sınıf başlıklarında yalnızca "Sınıf" yazıyordu: bazı serilerde iRacing sınıf adını boş gönderiyor. Artık ad sınıftaki araçlardan çıkarılır: tüm modellerde ortak bir kategori varsa o (BMW M4 GT3 / Mercedes-AMG GT3 / Porsche 911 GT3 R → "GT3"), yoksa sınıftaki araç adı (ör. "Toyota GR86").
+- Yakıt (Ayrıntılı tasarım): henüz tüketim ölçülmemişken pit penceresi "Tur 1–1 0:00 – 0:00" gibi anlamsız bir değer gösteriyordu; artık "Ölçülüyor…" yazar. Depo satırındaki anlaşılmayan "B" yerine "Depo" yazar.
+
 ## 061226-457
 
 - Canlı Sohbet: Kick mesajları gelmiyordu. Kick sohbet bağlantısında kullandığı Pusher anahtarını değiştirdi (eski anahtarla bağlanınca sunucu "4001 App key … not in this cluster" diyor ve hiç mesaj gelmiyordu). Artık güncel anahtar her bağlantıdan önce Kick'in kendi web sitesinin sorduğu yerden alınır; alınamazsa bilinen son anahtar kullanılır. Kick ileride anahtarı yine değiştirirse program bunu fark edip kendiliğinden yeni anahtarla yeniden bağlanır.

@@ -431,12 +431,89 @@ pub fn parse(yaml: &str) -> SessionData {
     }
     sd.tire_types.retain(|(i, _)| *i >= 0);
     sd.qualify_grid = qualify_grid(yaml);
+    fill_class_names(&mut sd);
     sd
+}
+
+/// Sınıf adı boş gelen sınıflara ad: bazı serilerde iRacing CarClassShortName'i boş gönderiyor ve tablolarda yalnızca
+/// "Sınıf" yazıyordu. Sınıftaki tüm araçların adında ortak bir model / kategori sözcüğü varsa o (ör. "BMW M4 GT3",
+/// "Porsche 911 GT3 R" → "GT3"), yoksa sınıfta en çok kullanılan araç adı (tek modelli sınıfta modelin adı).
+pub fn fill_class_names(sd: &mut SessionData) {
+    let mut ids: Vec<i32> = Vec::new();
+    for d in sd.drivers.iter().flatten() {
+        if d.class_name.trim().is_empty() && !d.is_pace_car && !ids.contains(&d.class_id) {
+            ids.push(d.class_id);
+        }
+    }
+    for id in ids {
+        let cars: Vec<String> = sd
+            .drivers
+            .iter()
+            .flatten()
+            .filter(|d| d.class_id == id && !d.is_pace_car && !d.car_name.trim().is_empty())
+            .map(|d| d.car_name.trim().to_string())
+            .collect();
+        let Some(name) = class_name_from_cars(&cars) else { continue };
+        for d in sd.drivers.iter_mut().flatten() {
+            if d.class_id == id && d.class_name.trim().is_empty() {
+                d.class_name = name.clone();
+            }
+        }
+    }
+}
+
+pub fn class_name_from_cars(cars: &[String]) -> Option<String> {
+    if cars.is_empty() {
+        return None;
+    }
+    let toks = |s: &str| -> Vec<String> {
+        s.split(|c: char| c.is_whitespace() || c == '-' || c == '/' || c == '(' || c == ')')
+            .filter(|t| !t.is_empty())
+            .map(|t| t.to_string())
+            .collect()
+    };
+    let mut distinct: Vec<&String> = Vec::new();
+    for c in cars {
+        if !distinct.contains(&c) {
+            distinct.push(c);
+        }
+    }
+    if distinct.len() > 1 {
+        // Tüm modellerde geçen, rakam ya da büyük harf içeren sözcük (yıl değil): GT3, GT4, LMP2, TCR, GTP…
+        let first = toks(distinct[0]);
+        let common = first.iter().find(|t| {
+            let is_year = t.len() == 4 && t.chars().all(|c| c.is_ascii_digit());
+            let kind = t.len() >= 2 && !is_year && t.chars().any(|c| c.is_ascii_digit() || c.is_ascii_uppercase())
+                && t.chars().filter(|c| c.is_ascii_uppercase() || c.is_ascii_digit()).count() >= 2;
+            kind && distinct.iter().all(|c| toks(c).iter().any(|x| x.eq_ignore_ascii_case(t)))
+        });
+        if let Some(t) = common {
+            return Some(t.to_uppercase());
+        }
+    }
+    // En çok kullanılan araç
+    let mut best = (cars[0].clone(), 0);
+    for c in &distinct {
+        let n = cars.iter().filter(|x| x == c).count();
+        if n > best.1 {
+            best = ((*c).clone(), n);
+        }
+    }
+    Some(best.0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn class_names_from_cars_when_missing() {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(class_name_from_cars(&v(&["BMW M4 GT3 EVO", "Mercedes-AMG GT3 2020", "Porsche 911 GT3 R (992)"])).as_deref(), Some("GT3"));
+        assert_eq!(class_name_from_cars(&v(&["Toyota GR86", "Toyota GR86"])).as_deref(), Some("Toyota GR86"));
+        assert_eq!(class_name_from_cars(&v(&["Honda Civic Type R", "Hyundai Elantra N TC", "Honda Civic Type R"])).as_deref(), Some("Honda Civic Type R"));
+        assert_eq!(class_name_from_cars(&[]), None);
+    }
 
     const SAMPLE: &str = "---
 WeekendInfo:
