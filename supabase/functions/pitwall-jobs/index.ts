@@ -1067,7 +1067,7 @@ async function adAdmin(id: string) {
     const sent = await sendMail([u.email], `SRTR Pitwall · ${title}: ${d.title ?? ""} · ${d.name ?? "?"}`, page(title, body, String(d.title ?? "")));
     let wa = false;
     if (await isOwner(n.user_id)) {
-      wa = await whatsappOwner(
+      wa = await notifyOwner(
         `🧾 *Reklam ödemesi bildirildi* · SRTR Pitwall\n${String(d.title ?? "?")} · ${String(d.name ?? "?")}\n${String(d.method ?? "")} · ${String(d.ref ?? "")} · ${price}`,
       );
     }
@@ -1182,6 +1182,40 @@ async function isOwner(userId: string): Promise<boolean> {
   return data?.is_owner === true;
 }
 
+/** Telegram (resmî Bot API): TELEGRAM_BOT_TOKEN (@BotFather) ve TELEGRAM_CHAT_ID (kendi sohbet kimliğin). Boşsa gönderilmez. */
+async function telegramOwner(text: string): Promise<boolean> {
+  const token = (Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "").trim();
+  const chat = (Deno.env.get("TELEGRAM_CHAT_ID") ?? "").trim();
+  if (!token || !chat) return false;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      // WhatsApp biçimindeki *kalın* yazı Telegram'da da geçerli (Markdown); bozuk biçimde düz metin olarak yeniden denenir
+      body: JSON.stringify({ chat_id: chat, text: text.slice(0, 3500), parse_mode: "Markdown", disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (r.ok) return true;
+    const r2 = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chat, text: text.replace(/\*/g, "").slice(0, 3500) }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!r2.ok) console.error("telegram", r2.status, (await r2.text()).slice(0, 200));
+    return r2.ok;
+  } catch (e) {
+    console.error("telegram", String(e));
+    return false;
+  }
+}
+
+/** Site sahibine anlık bildirim: WhatsApp ve / veya Telegram (hangisi kuruluysa) */
+async function notifyOwner(text: string): Promise<boolean> {
+  const [w, t] = await Promise.all([whatsappOwner(text), telegramOwner(text)]);
+  return w || t;
+}
+
 async function whatsappOwner(text: string): Promise<boolean> {
   const phone = (Deno.env.get("WHATSAPP_PHONE") ?? "").replace(/[^\d+]/g, "");
   const key = (Deno.env.get("WHATSAPP_APIKEY") ?? "").trim();
@@ -1230,7 +1264,7 @@ async function paymentAdmin(id: string) {
   if (await isOwner(n.user_id)) {
     const who = String(d.name || d.email || "?");
     const gift = d.gift ? ` → hediye: ${d.gift_name || "?"}` : "";
-    wa = await whatsappOwner(
+    wa = await notifyOwner(
       `${refund ? "↩️ *İade*" : "💰 *Yeni satın alım*"} · SRTR Pitwall\n${type}: *${refund ? "−" : "+"}${money}*\n${who}${gift}\n${String(d.plan ?? "")} · ${String(d.source ?? "")}`,
     );
   }
@@ -1270,7 +1304,7 @@ async function payClaimAdmin(id: string) {
   const sent = await sendMail([u.email], `SRTR Pitwall · ${title}: ${d.name ?? "?"} · ${d.method ?? ""}`, page(title, body, `${title}: ${d.name ?? "?"}`));
   let wa = false;
   if (await isOwner(n.user_id)) {
-    wa = await whatsappOwner(
+    wa = await notifyOwner(
       `🧾 *Ödeme bildirimi* · SRTR Pitwall\n${String(d.name ?? "?")} "${String(d.method ?? "")}" ile ödeme yaptığını bildirdi.\n${String(d.contact ?? d.email ?? "")}\nKontrol edip PRO tanımla.`,
     );
   }

@@ -6,6 +6,7 @@ En yeni sürüm en üstte.
 ## Sunucu güncellemesi (131226; uygulama sürümü değişmedi)
 
 - Satın alım bildirimi WhatsApp'tan da gelir (yalnızca site sahibine): yeni ödeme / iade, PRO ödeme bildirimi ve reklam ödemesi bildirimi. E-posta bildirimi zaten gidiyordu. CallMeBot ücretsiz API'si kullanılır; Supabase secrets: WHATSAPP_PHONE, WHATSAPP_APIKEY (boşsa WhatsApp gönderilmez). pitwall-jobs yeniden yayınlanmalı.
+- Aynı bildirimler Telegram'dan da gönderilebilir (resmî Bot API): TELEGRAM_BOT_TOKEN ve TELEGRAM_CHAT_ID. Hangisi kuruluysa ona gider.
 
 ## 121226-458
 
