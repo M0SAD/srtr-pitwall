@@ -1065,7 +1065,13 @@ async function adAdmin(id: string) {
     ${button(`${SITE}/yonetim.html#reklamlar`, L === "tr" ? "Reklamı aç" : "Open the ad")}
     ${d.email || d.name ? button(`${SITE}/yonetim.html#uyeler?q=${encodeURIComponent(String(d.email || d.name))}`, L === "tr" ? "Üyenin profilini aç" : "Open member profile") : ""}`;
     const sent = await sendMail([u.email], `SRTR Pitwall · ${title}: ${d.title ?? ""} · ${d.name ?? "?"}`, page(title, body, String(d.title ?? "")));
-    return { ok: true, sent };
+    let wa = false;
+    if (await isOwner(n.user_id)) {
+      wa = await whatsappOwner(
+        `🧾 *Reklam ödemesi bildirildi* · SRTR Pitwall\n${String(d.title ?? "?")} · ${String(d.name ?? "?")}\n${String(d.method ?? "")} · ${String(d.ref ?? "")} · ${price}`,
+      );
+    }
+    return { ok: true, sent, wa };
   }
   const title = pending
     ? L === "tr" ? "Onay bekleyen reklam" : "Ad awaiting approval"
@@ -1164,6 +1170,33 @@ const amountBox = (label: string, money: string, refund: boolean, sub = "") =>
       ${sub ? `<div style="font-size:13px;color:#cfd5e1;margin-top:6px">${sub}</div>` : ""}
     </div>`;
 
+// ---------------------------------------------------------------------------
+// WhatsApp bildirimi (yalnızca site sahibine): CallMeBot ücretsiz API'si, kendi numarana mesaj.
+// Kurulum: WhatsApp'tan +34 621 34 34 03 numarasına "I allow callmebot to send me messages" yaz, gelen anahtarı
+// Supabase › Edge Functions › Secrets'a ekle: WHATSAPP_PHONE (+905xxxxxxxxx) ve WHATSAPP_APIKEY. Boşsa gönderilmez.
+// ---------------------------------------------------------------------------
+
+/** Bildirimin alıcısı site sahibi mi (birden çok yönetici varsa WhatsApp bir kez gitsin) */
+async function isOwner(userId: string): Promise<boolean> {
+  const { data } = await db.from("profiles").select("is_owner").eq("id", userId).maybeSingle();
+  return data?.is_owner === true;
+}
+
+async function whatsappOwner(text: string): Promise<boolean> {
+  const phone = (Deno.env.get("WHATSAPP_PHONE") ?? "").replace(/[^\d+]/g, "");
+  const key = (Deno.env.get("WHATSAPP_APIKEY") ?? "").trim();
+  if (!phone || !key) return false;
+  const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(phone)}&apikey=${encodeURIComponent(key)}&text=${encodeURIComponent(text.slice(0, 1500))}`;
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    if (!r.ok) console.error("whatsapp", r.status, (await r.text()).slice(0, 200));
+    return r.ok;
+  } catch (e) {
+    console.error("whatsapp", String(e));
+    return false;
+  }
+}
+
 async function paymentAdmin(id: string) {
   const { data: n, error } = await db.from("notifications").select("user_id,kind,data,created_at").eq("id", id).maybeSingle();
   if (error || !n) return { ok: false, error: error?.message ?? "bildirim yok" };
@@ -1193,7 +1226,15 @@ async function paymentAdmin(id: string) {
     </table>
     ${button(`${SITE}/yonetim.html#satislar`, L === "tr" ? "Satışları aç" : "Open sales")}`;
   const sent = await sendMail([u.email], `SRTR Pitwall · ${title}: ${refund ? "−" : "+"}${money}`, page(title, body, `${title}: ${money}`));
-  return { ok: true, sent };
+  let wa = false;
+  if (await isOwner(n.user_id)) {
+    const who = String(d.name || d.email || "?");
+    const gift = d.gift ? ` → hediye: ${d.gift_name || "?"}` : "";
+    wa = await whatsappOwner(
+      `${refund ? "↩️ *İade*" : "💰 *Yeni satın alım*"} · SRTR Pitwall\n${type}: *${refund ? "−" : "+"}${money}*\n${who}${gift}\n${String(d.plan ?? "")} · ${String(d.source ?? "")}`,
+    );
+  }
+  return { ok: true, sent, wa };
 }
 
 // Yöneticiye: bir üye kendi ödeme bağlantısıyla (ör. ByNoGame) ödediğini bildirdi ("Ödedim, bildir")
@@ -1227,7 +1268,13 @@ async function payClaimAdmin(id: string) {
     }</p>
     ${button(`${SITE}/yonetim.html#uyeler?q=${encodeURIComponent(String(d.email || d.name || ""))}`, L === "tr" ? "Üyenin profilini aç" : "Open member profile")}`;
   const sent = await sendMail([u.email], `SRTR Pitwall · ${title}: ${d.name ?? "?"} · ${d.method ?? ""}`, page(title, body, `${title}: ${d.name ?? "?"}`));
-  return { ok: true, sent };
+  let wa = false;
+  if (await isOwner(n.user_id)) {
+    wa = await whatsappOwner(
+      `🧾 *Ödeme bildirimi* · SRTR Pitwall\n${String(d.name ?? "?")} "${String(d.method ?? "")}" ile ödeme yaptığını bildirdi.\n${String(d.contact ?? d.email ?? "")}\nKontrol edip PRO tanımla.`,
+    );
+  }
+  return { ok: true, sent, wa };
 }
 
 // Yöneticiye: bir üye kendi dilinde kaydettiği ses paketini gönderdi ("Paketimi gönder")

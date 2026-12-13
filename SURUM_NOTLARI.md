@@ -3,6 +3,10 @@
 Sürüm biçimi **GGAAYY-NN**: yükseltmenin yapıldığı gün/ay/yıl ve her değişiklikte bir artan sıra numarası.
 En yeni sürüm en üstte.
 
+## Sunucu güncellemesi (131226; uygulama sürümü değişmedi)
+
+- Satın alım bildirimi WhatsApp'tan da gelir (yalnızca site sahibine): yeni ödeme / iade, PRO ödeme bildirimi ve reklam ödemesi bildirimi. E-posta bildirimi zaten gidiyordu. CallMeBot ücretsiz API'si kullanılır; Supabase secrets: WHATSAPP_PHONE, WHATSAPP_APIKEY (boşsa WhatsApp gönderilmez). pitwall-jobs yeniden yayınlanmalı.
+
 ## 121226-458
 
 - Sıralama Tablosu / Yakındakiler: çok sınıflı yarışlarda sınıf başlıklarında yalnızca "Sınıf" yazıyordu: bazı serilerde iRacing sınıf adını boş gönderiyor. Artık ad sınıftaki araçlardan çıkarılır: tüm modellerde ortak bir kategori varsa o (BMW M4 GT3 / Mercedes-AMG GT3 / Porsche 911 GT3 R → "GT3"), yoksa sınıftaki araç adı (ör. "Toyota GR86").
