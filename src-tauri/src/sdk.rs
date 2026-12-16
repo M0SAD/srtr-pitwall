@@ -28,6 +28,37 @@ pub const T_FLOAT: u8 = 4;
 pub const T_DOUBLE: u8 = 5;
 
 #[inline]
+/// iRacing session YAML'ını çözer. Metin UTF-8'dir ("Şimşek", "Türkiye"); ama içinde tek bir geçersiz bayt bile
+/// (ör. eski Latin-1 ile yazılmış bir sürücü / takım adı) olunca önceden metnin tamamı Latin-1 okunuyor ve bütün
+/// UTF-8 adlar bozuluyordu ("Yunus ÅimÅek"). Artık geçerli UTF-8 parçaları olduğu gibi kalır, yalnızca geçersiz
+/// baytlar Windows-1252 harfi sayılır.
+pub fn decode_yaml(bytes: &[u8]) -> String {
+    const CP1252: [char; 32] = [
+        '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', '\u{90}', '‘', '’', '“', '”',
+        '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
+    ];
+    let mut out = String::with_capacity(bytes.len());
+    let mut rest = bytes;
+    while !rest.is_empty() {
+        match std::str::from_utf8(rest) {
+            Ok(s) => {
+                out.push_str(s);
+                break;
+            }
+            Err(e) => {
+                let ok = e.valid_up_to();
+                out.push_str(std::str::from_utf8(&rest[..ok]).unwrap_or_default());
+                let bad = e.error_len().unwrap_or(rest.len() - ok).max(1);
+                for &b in &rest[ok..ok + bad] {
+                    out.push(if (0x80..0xa0).contains(&b) { CP1252[(b - 0x80) as usize] } else { b as char });
+                }
+                rest = &rest[ok + bad..];
+            }
+        }
+    }
+    out
+}
+
 fn rd_i32(b: &[u8], off: usize) -> i32 {
     match b.get(off..off + 4) {
         Some(s) => i32::from_le_bytes([s[0], s[1], s[2], s[3]]),
@@ -718,10 +749,7 @@ mod win {
             let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
             // iRacing metni UTF-8 gönderir (ör. "Türkiye"); geçerli UTF-8 değilse eski Latin-1 sayılır (her bayt bir kod noktası).
             // Eskiden hep Latin-1 okunduğu için aksanlı harfler ("ü", "é") bozuluyordu.
-            Some(match std::str::from_utf8(&bytes[..end]) {
-                Ok(s) => s.to_string(),
-                Err(_) => bytes[..end].iter().map(|&b| b as char).collect(),
-            })
+            Some(super::decode_yaml(&bytes[..end]))
         }
 
         /// Yeni bir telemetri satırı varsa `frame`'e yazar ve true döner.
@@ -870,5 +898,22 @@ mod tests {
         // Hibrit değişkeni olmayan araç
         assert!(!f.hybrid.has);
         assert_eq!(f.hybrid.drs, -1);
+    }
+}
+
+#[cfg(test)]
+mod yaml_tests {
+    use super::decode_yaml;
+
+    #[test]
+    fn utf8_names_survive_a_latin1_byte_elsewhere() {
+        let mut b = "UserName: Yunus Şimşek\nTeamName: Caf".as_bytes().to_vec();
+        b.push(0xe9); // Latin-1 "é"
+        b.extend_from_slice("\nClub: Türkiye".as_bytes());
+        let s = decode_yaml(&b);
+        assert!(s.contains("Yunus Şimşek"));
+        assert!(s.contains("Café"));
+        assert!(s.contains("Türkiye"));
+        assert_eq!(decode_yaml("düz".as_bytes()), "düz");
     }
 }

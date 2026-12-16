@@ -3,6 +3,11 @@
 Sürüm biçimi **GGAAYY-NN**: yükseltmenin yapıldığı gün/ay/yıl ve her değişiklikte bir artan sıra numarası.
 En yeni sürüm en üstte.
 
+## 161226-459
+
+- iRacing adlarında Türkçe karakterler bozuluyordu ("Yunus ÅimÅek"). iRacing'in oturum bilgisi UTF-8; ama içinde başka birinin adında tek bir eski kod sayfalı harf bile olunca metnin tamamı yanlış kod sayfasıyla okunuyor, herkesin Türkçe / aksanlı adları bozuluyordu (hesap sayfası, sıralama tablosu, yakındakiler, arkadaşlar…). Artık geçerli UTF-8 kısımlar olduğu gibi okunur, yalnızca bozuk baytlar eski kod sayfasıyla çözülür. Profildeki iRacing adı bir sonraki sürüşte kendiliğinden düzelir.
+- Veritabanı: c141 (profillere yazılmış bozuk iRacing adlarını onarır).
+
 ## Sunucu güncellemesi (131226; uygulama sürümü değişmedi)
 
 - Satın alım bildirimi WhatsApp'tan da gelir (yalnızca site sahibine): yeni ödeme / iade, PRO ödeme bildirimi ve reklam ödemesi bildirimi. E-posta bildirimi zaten gidiyordu. CallMeBot ücretsiz API'si kullanılır; Supabase secrets: WHATSAPP_PHONE, WHATSAPP_APIKEY (boşsa WhatsApp gönderilmez). pitwall-jobs yeniden yayınlanmalı.
