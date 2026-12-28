@@ -79,7 +79,7 @@ export default defineOverlay({
   // Tekrar ekranında çalışmaz (sürüş verisi yalnızca kendin sürerken gelir)
   replay: false,
   topics: [
-    { name: "telemetry", hz: 30 },
+    { name: "telemetry", hz: 60 },
     { name: "delta", hz: 15 },
     { name: "laps", hz: 2 },
     { name: "fuel", hz: 2 },

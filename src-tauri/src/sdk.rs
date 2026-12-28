@@ -217,6 +217,7 @@ pub struct VarIndex {
     pub humidity: Option<VarRef>,
     pub precip: Option<VarRef>,
     pub shift_pct: Option<VarRef>,
+    pub sl_live: [Option<VarRef>; 4],
     /// [LF, RF, LR, RR][CL, CM, CR]
     pub tire_temp: [[Option<VarRef>; 3]; 4],
     pub tire_wear: [[Option<VarRef>; 3]; 4],
@@ -352,6 +353,10 @@ impl VarIndex {
                 "RelativeHumidity" => ix.humidity = r,
                 "Precipitation" => ix.precip = r,
                 "ShiftIndicatorPct" => ix.shift_pct = r,
+                "PlayerCarSLFirstRPM" => ix.sl_live[0] = r,
+                "PlayerCarSLShiftRPM" => ix.sl_live[1] = r,
+                "PlayerCarSLLastRPM" => ix.sl_live[2] = r,
+                "PlayerCarSLBlinkRPM" => ix.sl_live[3] = r,
                 "PlayerTireCompound" => ix.tire_compound = r,
                 "PitSvFlags" => ix.pit_sv_flags = r,
                 "PitSvFuel" => ix.pit_sv_fuel = r,
@@ -534,6 +539,9 @@ pub fn extract_frame(ix: &VarIndex, buf: &[u8], tick: i32, f: &mut Frame) {
     f.humidity = f32_or(buf, ix.humidity, -1.0);
     f.precip = f32_or(buf, ix.precip, -1.0);
     f.shift_pct = f32_or(buf, ix.shift_pct, 0.0);
+    for k in 0..4 {
+        f.sl_live[k] = f32_or(buf, ix.sl_live[k], 0.0).max(0.0);
+    }
     for c in 0..4 {
         for k in 0..3 {
             f.tire_temp[c][k] = f32_or(buf, ix.tire_temp[c][k], 0.0);

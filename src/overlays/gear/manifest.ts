@@ -7,7 +7,7 @@ export default defineOverlay({
   name: "Vites",
   description: "Yalnızca takılı vitesi büyük ve okunaklı gösterir. Vites değiştirme devrinde renk değiştirir; devir halkalı, LED'li ve neon tasarımları vardır.",
   category: "driving",
-  topics: [{ name: "inputs", hz: 30 }],
+  topics: [{ name: "inputs", hz: 60 }],
   size: { w: 130, h: 150 },
   defaultPosition: { x: 895, y: 760 },
   defaultEnabled: false,

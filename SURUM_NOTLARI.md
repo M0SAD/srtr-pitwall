@@ -3,6 +3,12 @@
 Sürüm biçimi **GGAAYY-NN**: yükseltmenin yapıldığı gün/ay/yıl ve her değişiklikte bir artan sıra numarası.
 En yeni sürüm en üstte.
 
+## 281226-460
+
+- Sesli mühendis bazen hiç konuşmuyordu (overlay'ler çalışırken), program yeniden açılınca düzeliyordu. Ses çıkışı takılınca (kulaklık çıkarılıp takıldı, oyun / VR Windows'un varsayılan ses cihazını değiştirdi, ses sürücüsü yeniden başladı) kanal sürekli "konuşuyor" görünüyor, mühendis sırasını sonsuza dek bekliyordu. Program ses cihazı hazır olmadan açıldıysa da hiç ses çıkmıyordu. Artık: çalan ses beklenen süreyi aşarsa cihaz yeniden açılır; Windows varsayılan cihazı değişince yenisine geçilir; cihaz açılamadıysa birkaç saniyede bir yeniden denenir.
+- LMU: yarışta kalan süre görünmüyordu (antrenmanda görünüyordu); süreli yarış "tur yarışı" sanılıp süre yerine tur gösteriliyordu. Karar artık yalnızca gerçek tur süreleriyle verilir (LMU'nun yarış başındaki tahmini tur süresi çok kısa gelebiliyor). Tur sınırı ancak süreden belirgin biçimde önce dolacaksa tur yarışı sayılır.
+- Devir ışıkları (Direksiyon Ekranı, Vites, Telemetri): iRacing'de ışıklar artık o anki vitesin noktalarına göre yanar (oyundaki ışıklarla aynı). Önceden oturum bilgisindeki tek değer kullanılıyordu; ışıkları vitese göre değişen araçlarda oyundakiyle uyuşmuyordu. Direksiyon Ekranı ve Vites overlay'leri saniyede 60 kez güncellenir (önceden 30): gaz dokunuşlarında ışıklar daha az gecikir.
+
 ## 161226-459
 
 - iRacing adlarında Türkçe karakterler bozuluyordu ("Yunus ÅimÅek"). iRacing'in oturum bilgisi UTF-8; ama içinde başka birinin adında tek bir eski kod sayfalı harf bile olunca metnin tamamı yanlış kod sayfasıyla okunuyor, herkesin Türkçe / aksanlı adları bozuluyordu (hesap sayfası, sıralama tablosu, yakındakiler, arkadaşlar…). Artık geçerli UTF-8 kısımlar olduğu gibi okunur, yalnızca bozuk baytlar eski kod sayfasıyla çözülür. Profildeki iRacing adı bir sonraki sürüşte kendiliğinden düzelir.

@@ -751,7 +751,7 @@ pub fn inputs(f: &Frame, s: &SessionData) -> Inputs {
         gear: f.gear,
         speed: f.speed,
         rpm: f.rpm,
-        shift_rpm: s.shift_rpm,
+        shift_rpm: if f.sl_live[1] > 0.0 { f.sl_live[1] } else { s.shift_rpm },
         redline: s.redline,
         abs: f.abs_active,
         tc: f.tc_active,
@@ -770,29 +770,41 @@ pub fn telemetry(f: &Frame, s: &SessionData, t: &Tracker) -> Telemetry {
     let me = f.player_idx.max(0) as usize;
     let c = f.cars.get(me).copied().unwrap_or_default();
     let start = t.cars.get(me).map(|x| x.start_pos).unwrap_or(0);
-    // Vites ışıkları tanımlı değilse makul değerler türet
-    let shift = if s.shift_rpm > 0.0 {
-        s.shift_rpm
-    } else {
-        s.redline * 0.95
+    // Devir ışıkları: önce o anki vitesin noktaları (iRacing PlayerCarSL…RPM), yoksa oturumdaki tek değerler,
+    // o da yoksa kırmızı çizgiden türetilir
+    let live = |k: usize, fallback: f32| {
+        let v = f.sl_live[k];
+        if v > 0.0 {
+            v
+        } else {
+            fallback
+        }
     };
-    let first = if s.sl_first > 0.0 {
-        s.sl_first
-    } else {
-        shift * 0.8
-    };
+    let shift = live(
+        1,
+        if s.shift_rpm > 0.0 {
+            s.shift_rpm
+        } else {
+            s.redline * 0.95
+        },
+    );
+    let first = live(0, if s.sl_first > 0.0 { s.sl_first } else { shift * 0.8 });
+    let first = if first < shift { first } else { shift * 0.8 };
     Telemetry {
         gear: f.gear,
         speed: f.speed,
         rpm: f.rpm,
         sl_first: first,
         sl_shift: shift,
-        sl_last: if s.sl_last > 0.0 { s.sl_last } else { shift },
-        sl_blink: if s.sl_blink > 0.0 {
-            s.sl_blink
-        } else {
-            s.redline
-        },
+        sl_last: live(2, if s.sl_last > 0.0 { s.sl_last } else { shift }),
+        sl_blink: live(
+            3,
+            if s.sl_blink > 0.0 {
+                s.sl_blink
+            } else {
+                s.redline
+            },
+        ),
         redline: s.redline,
         position: c.position,
         class_position: c.class_position,

@@ -186,6 +186,9 @@ pub struct Frame {
     pub humidity: f32,
     pub precip: f32,
     pub shift_pct: f32,
+    /// iRacing: o anki vitesin devir ışığı noktaları (ilk ışık, vites, son ışık, yanıp sönme; 0 = yok).
+    /// Oturum bilgisindeki DriverCarSL… değerleri tek ve vitesten bağımsızdır; çoğu araçta ışıklar vitese göre değişir.
+    pub sl_live: [f32; 4],
     /// Lastikler: LF, RF, LR, RR. Sıcaklık ve aşınma lastik yüzeyinde sol/orta/sağ.
     /// iRacing bu değerleri sadece pitte (lastik kontrolünde) günceller.
     pub tire_temp: [[f32; 3]; 4],
@@ -299,6 +302,7 @@ impl Default for Frame {
             humidity: -1.0,
             precip: -1.0,
             shift_pct: 0.0,
+            sl_live: [0.0; 4],
             tire_temp: [[0.0; 3]; 4],
             tire_wear: [[-1.0; 3]; 4],
             tire_press: [0.0; 4],

@@ -339,12 +339,21 @@ pub fn laps_limited(sc: &Scoring, now: f64) -> bool {
     }
     let leader = sc.vehicles.iter().find(|v| v.place == 1);
     let laps_left = (sc.max_laps - leader.map(|v| v.total_laps).unwrap_or(0)).max(0) as f64;
+    // Yalnızca gerçek (tamamlanmış) tur süresiyle karar ver: LMU'nun tahmini tur süresi (mEstimatedLapTime) yarışın
+    // başında çok kısa gelebiliyor, süreli yarış "tur yarışı" sanılıp kalan süre hiç gösterilmiyordu. Tur sınırı ancak
+    // kalan sürenin belirgin biçimde (%85) öncesinde dolacaksa geçerli sayılır; yoksa süreli yarış.
     let lap = leader
-        .map(|v| if v.best > 0.0 { v.best } else if v.last > 0.0 { v.last } else { v.est_lap })
+        .map(|v| if v.best > 0.0 { v.best } else { v.last })
         .filter(|t| *t > 1.0)
-        .or_else(|| sc.vehicles.iter().map(|v| v.est_lap).find(|t| *t > 1.0));
+        .or_else(|| {
+            sc.vehicles
+                .iter()
+                .map(|v| if v.best > 0.0 { v.best } else { v.last })
+                .filter(|t| *t > 1.0)
+                .reduce(f64::min)
+        });
     match lap {
-        Some(t) => laps_left * t < (sc.end_et - now).max(0.0),
+        Some(t) => laps_left * t < (sc.end_et - now).max(0.0) * 0.85,
         // Tur süresi henüz yok: süre sınırı varsay (LMU'nun tur sınırı genelde yalnızca üst sınır)
         None => false,
     }
@@ -1131,6 +1140,13 @@ mod tests {
         assert!(!laps_limited(&sc, 0.0));
         // Tur süresi henüz yok: süre sınırı varsayılır
         sc.vehicles = vec![leader(0, 0.0)];
+        assert!(!laps_limited(&sc, 0.0));
+        // Yalnızca tahmini tur süresi var (yarış başı, LMU çok kısa tahmin verebilir): süreli say
+        sc.vehicles = vec![Veh { place: 1, est_lap: 30.0, ..Default::default() }];
+        assert!(!laps_limited(&sc, 0.0));
+        // Tur sınırı süreyle neredeyse aynı anda doluyor (13 × 90 sn ≈ 19,5 dk): süreli say
+        sc.max_laps = 13;
+        sc.vehicles = vec![leader(0, 90.0)];
         assert!(!laps_limited(&sc, 0.0));
         // 5 tur ya da 20 dk, hangisi önce: 5 × 90 sn < 20 dk → tur sınırlı
         sc.max_laps = 5;
